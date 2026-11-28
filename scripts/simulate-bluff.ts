@@ -3,10 +3,11 @@
    walk-outs — with the whole table re-checked after every step: all 52 cards
    accounted for (hands + pile + set aside), no card in two places, rounds and
    passes consistent, the turn always with someone who can act, and every
-   view leaking nothing but your own cards and the last call's. Plus rule
-   cases for each part of the Indian rules.
+   view leaking nothing but your own cards and the last call's, and the
+   client's instant copy of every play, pass and let-it-go matching the
+   server's view exactly. Plus rule cases for each part of the Indian rules.
    Run: npx tsx scripts/simulate-bluff.ts */
-import { applyBluffMove, bluffModule, byRank, forfeitBluff, initBluff, redactBluff, tickBluff } from "../src/lib/games/bluff/engine";
+import { applyBluffMove, bluffModule, byRank, forfeitBluff, initBluff, predictBluff, redactBluff, tickBluff } from "../src/lib/games/bluff/engine";
 import { LASTCALL_MS, MAX_PLAY, TURN_MS, type BluffMove, type BluffState, type Card } from "../src/lib/games/bluff/types";
 import { MoveError, type GamePlayer } from "../src/lib/games/types";
 
@@ -26,7 +27,15 @@ const fail = (m: string): never => {
 const players = (n: number): GamePlayer[] => Array.from({ length: n }, (_, i) => ({ id: `p${i}`, name: `P${i}`, seat: i }));
 const card = (id: string): Card => ({ id, r: Number(id.slice(0, -1)), s: id.slice(-1) as Card["s"] });
 
+/** Apply a move, holding the client's instant copy to the server's view. */
+function applyPredicted(s: BluffState, id: string, mv: BluffMove, now: number, rng: () => number) {
+  const predicted = predictBluff(redactBluff(s, id, now), mv, now);
+  applyBluffMove(s, id, mv, now, rng);
+  if (JSON.stringify(predicted) !== JSON.stringify(redactBluff(s, id, now))) fail(`${mv.type} by ${id}: the instant copy differs from the server's view`);
+}
+
 function rejects(s: BluffState, id: string, mv: BluffMove, why: string) {
+  if (predictBluff(redactBluff(s, id, s.updatedAt + 1), mv, s.updatedAt + 1)) fail(`predicted a refused move: ${why}`);
   const before = JSON.stringify(s);
   try {
     applyBluffMove(s, id, mv, s.updatedAt + 1, () => 0.5);
@@ -138,7 +147,7 @@ function playGame(n: number, seed: number) {
         now = s.deadline! + 1;
         tickBluff(s, now, rng);
       } else {
-        for (const p of s.players) if (!p.left && p.id !== claimant && s.phase === "lastcall") applyBluffMove(s, p.id, { type: "believe" }, now, rng);
+        for (const p of s.players) if (!p.left && p.id !== claimant && s.phase === "lastcall") applyPredicted(s, p.id, { type: "believe" }, now, rng);
       }
       if (s.phase !== "over" || s.winner !== claimant) fail("an unchallenged last play didn't win");
       stats.survived++;
@@ -159,7 +168,7 @@ function playGame(n: number, seed: number) {
     const pilesBefore = s.pile.length;
     const lastSeat = s.pile.at(-1)?.seat;
     if (s.rank !== null && rng() < 0.3) {
-      applyBluffMove(s, p.id, { type: "pass" }, now, rng);
+      applyPredicted(s, p.id, { type: "pass" }, now, rng);
       if (s.pile.length === 0) {
         stats.burns++;
         if (s.players.find((q) => q.id === s.turn)!.seat !== (s.players[lastSeat!].left ? s.players.find((q) => q.id === s.turn)!.seat : lastSeat)) fail("the last to play doesn't lead after a burn");
@@ -173,7 +182,7 @@ function playGame(n: number, seed: number) {
       if (pick.some((c) => c.r !== rank)) stats.lies++;
       if (s.rank !== null) rejects(s, p.id, { type: "play", cards: pick.map((c) => c.id), rank: (rank % 13) + 1 }, "named another rank mid-round");
       rejects(s, p.id, { type: "play", cards: [...pick.map((c) => c.id), pick[0].id] }, "the same card twice");
-      applyBluffMove(s, p.id, { type: "play", cards: pick.map((c) => c.id), rank: s.rank === null ? rank : undefined }, now, rng);
+      applyPredicted(s, p.id, { type: "play", cards: pick.map((c) => c.id), rank: s.rank === null ? rank : undefined }, now, rng);
       if (s.phase === "lastcall") stats.lastcalls++;
       else if (s.pile.length !== pilesBefore + 1 && s.pile.length !== 0) fail("play didn't land on the pile");
     }

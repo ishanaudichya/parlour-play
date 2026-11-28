@@ -48,7 +48,8 @@ server-authoritative engines for every game (nobody can cheat by reading the net
   reconnects). Writers `PUBLISH` to **Upstash Redis pub/sub**; streams relay the signal and
   push freshly redacted state. Server-side game timers are driven by the streams themselves
   (a 5 s safety re-read inside each stream), so windows expire even when nobody acts.
-- **Fault tolerant by design** — heartbeats every 20 s with a client watchdog, exponential
+- **Fault tolerant by design** — heartbeats every 8 s with a 15 s client watchdog, moves that
+  give up after 8 s (and re-read the state) rather than hang on a stalled connection, exponential
   backoff reconnects, version-gated resync (stale frames dropped), and if the stream is down
   the client **automatically degrades to polling** until it recovers — the game never
   freezes. All writes are atomic compare-and-set against Redis; conflicting writes retry.

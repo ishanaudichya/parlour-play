@@ -4,14 +4,18 @@
    fringe; the claim painted on a signboard ("TWO KINGS"); the pile of
    evil-eyed backs in the middle; a big chilli-red BLUFF! for anyone who
    doesn't believe it; your hand along the bottom, tap to pick, one to four.
-   Calls are turned face up for everyone, stamped CAUGHT! or TRUE!. */
+   Calls are turned face up for everyone, stamped CAUGHT! or TRUE!.
+
+   Your plays and passes show the moment you tap them: the engine runs on
+   what the view already knows (predictBluff), and the server's view
+   replaces that copy when it lands — or puts things back if it refused. */
 
 import { AnimatePresence, motion } from "framer-motion";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { PartyMenu } from "@/components/party/PartyMenu";
 import { clamp, useBox, useBoxSize } from "@/lib/client/useBox";
 import { getMutedServerSnapshot, getMutedSnapshot, primeSound, setMuted, subscribeMuted } from "@/lib/client/synthCore";
-import { claimWords, rankLabel, rankName, RANKS } from "@/lib/games/bluff/engine";
+import { claimWords, predictBluff, rankLabel, rankName, RANKS } from "@/lib/games/bluff/engine";
 import { LASTCALL_MS, MAX_PLAY, TURN_MS, type BluffLogEntry, type BluffMove, type BluffView, type Card } from "@/lib/games/bluff/types";
 import type { GameScreenProps } from "@/lib/party/types";
 import { CARD_ASPECT, CardBack, CardFace } from "./Card";
@@ -22,6 +26,9 @@ import { bluffSfx } from "./sfx";
 
 /** How long a call stays turned up on the table. */
 const REVEAL_MS = 3600;
+
+/** The view's latest event: how far along the game it is. */
+const lastEvent = (x: BluffView) => x.log.at(-1)?.i ?? 0;
 
 function useNowEst(serverNow: number, skew: number) {
   const [n, setN] = useState(serverNow);
@@ -190,8 +197,14 @@ function Pile({ v, cw }: { v: BluffView; cw: number }) {
 /* ---------------- the screen ---------------- */
 
 export function BluffScreen(props: GameScreenProps<BluffView>) {
-  const { view: v, party, youId, isHost, skew, spectating, move, playAgain, exitToLobby } = props;
-  const nowEst = useNowEst(v.now, skew);
+  const { view: server, party, youId, isHost, skew, spectating, move, playAgain, exitToLobby } = props;
+  const nowEst = useNowEst(server.now, skew);
+
+  // your last play or pass, shown before the server has it
+  const [ahead, setAhead] = useState<BluffView | null>(null);
+  const caughtUp = !!ahead && (server.startedAt !== ahead.startedAt || lastEvent(server) >= lastEvent(ahead));
+  if (caughtUp) setAhead(null);
+  const v = (!caughtUp && ahead) || server;
   const muted = useSyncExternalStore(subscribeMuted, getMutedSnapshot, getMutedServerSnapshot);
   const [rulesOpen, setRulesOpen] = useState(false);
   const [rootRef, root] = useBox<HTMLDivElement>("border");
@@ -229,12 +242,24 @@ export function BluffScreen(props: GameScreenProps<BluffView>) {
   const leadRank = lead && lead.at === v.plays ? lead.rank : uniform;
 
   const [busy, setBusy] = useState(false);
+  const [calling, setCalling] = useState(false);
   async function act(m: BluffMove) {
     primeSound();
+    const next = predictBluff(v, m, nowEst);
+    if (next) {
+      setAhead(next);
+      if (m.type === "play") setSel([]);
+    } else if (m.type === "call") {
+      // nobody knows how a call ends until the cards are up — but the horn goes now
+      setCalling(true);
+      bluffSfx("horn");
+    }
     setBusy(true);
     const ok = await move(m);
     setBusy(false);
-    if (ok && m.type === "play") setSel([]);
+    setCalling(false);
+    if (!ok) setAhead(null);
+    else if (m.type === "play") setSel([]);
   }
 
   /* --- sounds ------------------------------------------------------------- */
@@ -249,13 +274,14 @@ export function BluffScreen(props: GameScreenProps<BluffView>) {
     }
     if (v.plays > p.plays) bluffSfx("slap");
     const seen = p.log.at(-1)?.i ?? 0;
+    const mySeat = v.players.find((q) => q.id === youId)?.seat;
     for (const e of v.log) {
       if (e.i <= seen) continue;
       if (e.kind === "pass") bluffSfx("pass");
       if (e.kind === "burn") bluffSfx("burn");
       if (e.kind === "lastcall") window.setTimeout(() => bluffSfx("lastcall"), 150);
       if (e.kind === "call") {
-        bluffSfx("horn");
+        if (e.seat !== mySeat) bluffSfx("horn"); // yours sounded when you pressed it
         window.setTimeout(() => bluffSfx(e.honest ? "honest" : "caught"), 520);
         window.setTimeout(() => bluffSfx("take"), 1100);
       }
@@ -446,7 +472,7 @@ export function BluffScreen(props: GameScreenProps<BluffView>) {
                   style={{ background: CHILLI, color: CREAM, border: `3px solid ${INK}`, boxShadow: `4px 4px 0 ${INK}, inset 0 0 0 2px ${GOLD}`, textShadow: lettering(2) }}
                   aria-label={`Call bluff on ${owner?.name}`}
                 >
-                  Bluff!
+                  {calling ? "Calling…" : "Bluff!"}
                 </motion.button>
               )}
             </AnimatePresence>
@@ -483,7 +509,7 @@ export function BluffScreen(props: GameScreenProps<BluffView>) {
                 {canCall ? (
                   <div className="mt-4 flex justify-center gap-2">
                     <button type="button" disabled={busy} onClick={() => last && act({ type: "call", at: last.seq })} className={`${paint.className} rounded-xl px-5 py-2 text-[22px]`} style={{ background: CHILLI, color: CREAM, border: `2.5px solid ${INK}`, boxShadow: `3px 3px 0 ${INK}`, textShadow: lettering(2) }}>
-                      Bluff!
+                      {calling ? "Calling…" : "Bluff!"}
                     </button>
                     <button type="button" disabled={busy || v.believed.includes(youId)} onClick={() => act({ type: "believe" })} className="rounded-xl px-4 py-2 text-[15px] font-semibold disabled:opacity-50" style={{ color: INK, border: `2px solid ${INK}` }}>
                       {v.believed.includes(youId) ? "Let go ✓" : "Let it go"}

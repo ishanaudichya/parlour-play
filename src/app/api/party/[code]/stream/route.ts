@@ -6,7 +6,7 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 300;
 
 const STREAM_LIFETIME_MS = 280_000;
-const HEARTBEAT_MS = 20_000;
+const HEARTBEAT_MS = 8_000;
 /** Safety net: periodically re-read even without a signal — this also drives
     game timers (tick) when nobody is acting, and heals missed pub/sub frames. */
 const SAFETY_POLL_MS = 5_000;

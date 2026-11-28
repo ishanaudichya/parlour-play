@@ -337,6 +337,44 @@ export function redactBluff(s: BluffState, viewerId: string, now: number): Bluff
   };
 }
 
+/**
+ * The view `v`'s viewer gets back once the server has their play, pass or
+ * "let it go" — so the screen can show it the moment it's tapped. Those
+ * moves only ever touch your own cards, the counts and who has passed, all
+ * of which the view holds, so the engine itself runs on a stand-in table
+ * (everyone else's cards are blanks) and the result is exact — the fuzz
+ * test holds it to that. A call turns up cards nobody has seen: null.
+ */
+export function predictBluff(v: BluffView, move: BluffMove, now: number): BluffView | null {
+  if (!move || move.type === "call") return null;
+  const blanks = (n: number): Card[] => Array.from({ length: n }, (_, i) => ({ id: `?${i}`, r: 0, s: "S" }));
+  const s: BluffState = {
+    phase: v.phase,
+    players: v.players.map((p) => ({ id: p.id, name: p.name, seat: p.seat, hand: p.id === v.youId ? v.hand.map((c) => ({ ...c })) : blanks(p.count), passed: p.passed, left: p.left })),
+    rank: v.rank,
+    pile: v.pile.map((pl) => ({ seq: pl.seq, seat: pl.seat, cards: pl.cards ? pl.cards.map((c) => ({ ...c })) : blanks(pl.n) })),
+    burned: v.burned,
+    turn: v.turn,
+    deadline: v.deadline,
+    believed: v.believed.slice(),
+    plays: v.plays,
+    reveal: v.reveal,
+    winner: v.winner,
+    winBy: v.winBy,
+    startedAt: v.startedAt,
+    log: v.log.map((e) => ({ ...e })),
+    logSeq: v.log.at(-1)?.i ?? 0,
+    updatedAt: now,
+  };
+  try {
+    applyBluffMove(s, v.youId, move, now, () => 0);
+  } catch (e) {
+    if (e instanceof MoveError) return null;
+    throw e;
+  }
+  return redactBluff(s, v.youId, v.now);
+}
+
 export const bluffModule: GameModule<BluffState, BluffView, BluffMove> = {
   type: "bluff",
   minPlayers: 2,

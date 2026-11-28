@@ -7,8 +7,10 @@ import { loadSession, saveSession, type Session } from "./session";
 /** Connection quality: live = SSE stream, degraded = polling fallback, connecting = between */
 export type Connection = "live" | "degraded" | "connecting";
 
-const WATCHDOG_MS = 35_000; // heartbeats arrive every 20s
+const WATCHDOG_MS = 15_000; // heartbeats arrive every 8s
 const FALLBACK_POLL_MS = 2_500;
+/** A move that hasn't answered by now is given up on (and the state re-read). */
+const MOVE_TIMEOUT_MS = 8_000;
 
 export interface PartyApi {
   ready: boolean;
@@ -59,6 +61,7 @@ export function useParty(code: string): PartyApi {
       const res = await fetch(`/api/party/${code}/state${s ? `?v=${v}` : ""}`, {
         headers: authHeaders(),
         cache: "no-store",
+        signal: AbortSignal.timeout(MOVE_TIMEOUT_MS),
       });
       if (res.status === 404) {
         setNotFound(true);
@@ -222,6 +225,7 @@ export function useParty(code: string): PartyApi {
           method: "POST",
           headers: { "content-type": "application/json", ...authHeaders() },
           body: JSON.stringify(m),
+          signal: AbortSignal.timeout(MOVE_TIMEOUT_MS),
         });
         const data = await res.json();
         if (!res.ok) {
@@ -231,8 +235,10 @@ export function useParty(code: string): PartyApi {
         }
         applyView(data.view);
         return true;
-      } catch {
-        setToast("Network error — try again.");
+      } catch (e) {
+        // a stalled connection: free the screen and catch up with whatever did happen
+        setToast(e instanceof DOMException && e.name === "TimeoutError" ? "Slow connection — that may not have gone through." : "Network error — try again.");
+        void pollOnce();
         return false;
       }
     },
