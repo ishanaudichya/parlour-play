@@ -21,6 +21,8 @@ import { LudoPoster } from "./ludo/Poster";
 import { CoupPoster } from "./coup/Poster";
 import { MafiaScreen } from "./mafia/MafiaScreen";
 import { MafiaPoster } from "./mafia/Poster";
+import { NpatPoster } from "./npat/Poster";
+import { NpatScreen } from "./npat/NpatScreen";
 import { MonoDealScreen } from "./monodeal/MonoDealScreen";
 import { MonoDealPoster } from "./monodeal/Poster";
 import { SecretHitlerScreen } from "./secrethitler/SecretHitlerScreen";
@@ -59,4 +61,5 @@ export const GAME_UI: Partial<Record<GameType, GameUI>> = {
   staccs: { Screen: asScreen(StaccsScreen), Poster: StaccsPoster },
   dots: { Screen: asScreen(DotsScreen), Poster: DotsPoster },
   bluff: { Screen: asScreen(BluffScreen), Poster: BluffPoster },
+  npat: { Screen: asScreen(NpatScreen), Poster: NpatPoster },
 };

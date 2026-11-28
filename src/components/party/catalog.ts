@@ -100,6 +100,11 @@ export const BILLING: Record<GameType, Billing> = {
     minutes: 15,
     shelves: ["cards", "roles", "quick"],
   },
+  npat: {
+    pitch: "A letter goes up on the board and everyone races to write a name, a place, an animal and a thing that start with it. First to finish shouts Stop. Unique answers score double.",
+    minutes: 10,
+    shelves: ["quick"],
+  },
 };
 
 const NAME_OF = (k: GameType) => BILLING[k].stage ?? GAME_META[k].title;

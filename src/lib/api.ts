@@ -39,7 +39,9 @@ export async function mutateParty(
   fn: (state: PartyState, now: number) => void
 ): Promise<{ state: PartyState } | { error: string; status: number }> {
   const store = getStore();
-  for (let attempt = 0; attempt < 4; attempt++) {
+  for (let attempt = 0; attempt < 10; attempt++) {
+    // lost a race: back off a little (and a little randomly) so a burst of writers spreads out
+    if (attempt > 0) await new Promise((r) => setTimeout(r, Math.random() * 15 * attempt));
     const state = await store.get(code);
     if (!state) return { error: "Party not found — it may have expired.", status: 404 };
     const expected = state.version;

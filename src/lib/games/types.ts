@@ -15,7 +15,8 @@ export type GameType =
   | "tanks"
   | "staccs"
   | "dots"
-  | "bluff";
+  | "bluff"
+  | "npat";
 
 export interface GamePlayer {
   id: string;

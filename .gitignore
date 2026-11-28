@@ -40,3 +40,6 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 !.env.example
+
+# the demo film's Remotion project stays local (the finished film is in docs/media)
+/video

@@ -1,6 +1,6 @@
 "use client";
 
-/* The door. A gig poster for game night: the fifteen games printed as a
+/* The door. A gig poster for game night: the games printed as a
    festival bill, set wall to wall — dealt in a fresh running order on every
    visit, so no game is the headliner — and an admission ticket to start a
    party or join one. Hover a name to see its poster; click it to open the
@@ -27,6 +27,21 @@ import {
   TopStrip,
 } from "@/components/party/stage";
 import { armMusic, MUSIC, setMusicOn } from "@/lib/client/music";
+
+/** Who made this, and where the code lives. */
+const MAKER = { name: "Ishan Audichya", repo: "https://github.com/ishanaudichya/parlour-play" };
+
+/** "Made by …" with a link to the code, set as small print. */
+function MadeBy() {
+  return (
+    <span>
+      Made by {MAKER.name} ·{" "}
+      <a href={MAKER.repo} target="_blank" rel="noreferrer" className="text-dust underline-offset-4 transition hover:text-bone hover:underline">
+        Code on GitHub ↗
+      </a>
+    </span>
+  );
+}
 import { saveSession, useSavedName } from "@/lib/client/session";
 import { primeSound, uiClick } from "@/lib/client/synthCore";
 import { sfx } from "@/lib/client/sound";
@@ -183,7 +198,7 @@ function Doors({ onEnter }: { onEnter: (music: boolean) => void }) {
           <br />
           are open
         </h1>
-        <p className="mt-5 font-aside text-[22px] italic text-dust sm:text-[26px]">Fifteen games, one table, your people.</p>
+        <p className="mt-5 font-aside text-[22px] italic text-dust sm:text-[26px]">Game night, right in your browser.</p>
         <button
           type="button"
           autoFocus
@@ -208,7 +223,10 @@ function Doors({ onEnter }: { onEnter: (music: boolean) => void }) {
           or come in quietly
         </button>
       </motion.div>
-      {MUSIC && <p className="smallprint absolute bottom-5 px-4 text-center text-[9.5px] text-ash/70">Music · {MUSIC.credit}</p>}
+      <p className="smallprint absolute bottom-5 flex flex-wrap justify-center gap-x-5 gap-y-1 px-4 text-center text-[9.5px] text-ash/70">
+        <MadeBy />
+        {MUSIC && <span>Music · {MUSIC.credit}</span>}
+      </p>
     </motion.div>
   );
 }
@@ -348,7 +366,7 @@ export function Landing() {
             <Spark size={9} /> Admit one · game night
           </>
         }
-        right="Nº 15"
+        right="Nº 001"
       />
       <div className="px-5 pb-1 pt-4 sm:px-6">
         <label htmlFor="door-name" className="smallprint text-void/55">
@@ -450,7 +468,7 @@ export function Landing() {
       <Bleed className="-right-40 -top-48 opacity-50" color="var(--color-sun)" size={520} />
 
       <TopStrip>
-        <span className="smallprint hidden text-dust md:inline">15 games · 2–8 players · free</span>
+        <span className="smallprint hidden text-dust md:inline">In your browser · 2–8 players · free</span>
         <MusicPill />
       </TopStrip>
 
@@ -531,7 +549,10 @@ export function Landing() {
               <div className="mt-1 font-aside text-[19px] leading-tight text-bone/85">{b}</div>
             </div>
           ))}
-          {MUSIC && <p className="smallprint col-span-full text-[9px] text-ash/80">Music · {MUSIC.credit}</p>}
+          <p className="smallprint col-span-full flex flex-wrap gap-x-5 gap-y-1 text-[9px] text-ash/80">
+            <MadeBy />
+            {MUSIC && <span>Music · {MUSIC.credit}</span>}
+          </p>
         </motion.div>
       </div>
 
