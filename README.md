@@ -18,9 +18,9 @@ no accounts, no installs and no app store. Every game is drawn in code in a look
 ![Realtime](https://img.shields.io/badge/realtime-SSE_+_pub%2Fsub-ff4d2e)
 ![Fuzz tested](https://img.shields.io/badge/engines-fuzz--tested-22a35a)
 
-<a href="docs/media/parlour-demo.mp4"><img src="docs/media/teaser.gif" width="720" alt="Parlour: phones joining a party, then Bluff, UNO and Pocket Tanks mid-play"></a>
+https://github.com/user-attachments/assets/81bf1b57-14a5-4b5f-998d-2ac6b5deff0c
 
-<sub><a href="docs/media/parlour-demo.mp4">▶ Watch the 45-second film</a> — real games, played by scripted players, cut in code. <a href="#how-the-film-was-made">How it was made ↓</a></sub>
+<sub>Real games, played live — nothing in the film is mocked up. 🔊 Sound on.</sub>
 
 </div>
 
@@ -35,7 +35,6 @@ no accounts, no installs and no app store. Every game is drawn in code in a look
 - [Never stuck, never slow](#never-stuck-never-slow)
 - [Fuzz-tested engines](#fuzz-tested-engines)
 - [Drawn in code](#drawn-in-code)
-- [How the film was made](#how-the-film-was-made)
 - [Run it](#run-it) · [Deploy](#deploy) · [Add a game](#add-a-game) · [Layout](#project-layout)
 - [The games and their rules](#the-games)
 
@@ -214,56 +213,6 @@ own sounds — nothing is a reskin of a shared component.
   order on every visit and fitted wall to wall; the lobby is a shelf of posters with votes and a
   roulette spin that plays on every screen at once. The shell's ambient motion switches off
   under `prefers-reduced-motion`.
-
-## How the film was made
-
-The film at the top is **not a screen recording, and nothing in it is mocked up.** Every shot is
-a real party on a production build of this repo, played by scripted players through the same
-HTTP API the phones use, recorded from a real player's screen, and cut in code.
-
-```mermaid
-flowchart LR
-  B[next build<br/>in-memory store] --> S[Scripted players<br/>via the party API]
-  S --> R[Zoomed iframe<br/>in headless Chrome]
-  R --> C[CDP screencast<br/>timestamped frames]
-  C --> F[ffmpeg<br/>re-timed to 60 fps]
-  F --> E[Remotion edit<br/>on the beat]
-  E --> V[1080p60 film]
-```
-
-1. **Scripted parties.** Each shot is one function (`bluffCaught`, `tanksBlast`, …) that opens a
-   party through the API, seats scripted players, plays into position, then performs the moment
-   on camera — Bilal claims two Kings, Asha calls it, *CAUGHT!* The scripts drive
-   [Playwright](https://playwright.dev) against the system's Chrome.
-2. **Sharp enough to push into.** The site is loaded in an iframe that is CSS-`zoom`ed inside a
-   bigger capture page: the desktop layout (1920×1080) drawn at 1.5×, a phone (430×932) at 3×.
-   The layout is the real one, but every frame is high-resolution, so the edit can push in on a
-   card without going soft. (It has to be `zoom`, not a `transform` — a transformed iframe only
-   paints its unscaled box.)
-3. **Honest frame timing.** Frames come from the Chrome DevTools Protocol's screencast, each
-   stamped by the compositor; ffmpeg's concat demuxer gives every frame its real duration and
-   re-times the lot to a constant 60 fps, so motion is never sped up or stuttered.
-4. **Marks, not timecodes.** While recording, a shot calls `mark("hero")` the instant its moment
-   happens. The edit anchors each cut a fixed lead before its mark, so a re-captured take still
-   lands on the beat with no re-timing.
-5. **Cut in React.** The edit is a [Remotion](https://www.remotion.dev) composition: keyframed
-   camera push-ins with an eased, hand-held feel, each game's title set in that game's own font,
-   three phones fanned out in CSS 3D for the lobby, and a wall of every game that the camera
-   pulls back from. The sound effects are the games' own synth, rendered to WAV.
-6. **On the beat, by measurement.** The music is Kevin MacLeod's "Funkorama". A small NumPy
-   onset detector (spectral flux plus autocorrelation) found its tempo (101 BPM), the phase of
-   its downbeat and the shape of its sections, and the whole timeline is written in beats. To end
-   on the song's real final hit, the edit splices from bar 16 to bar 80: the groove repeats
-   every eight bars (spectral correlation 0.93–0.97 across the join), and both bars open with
-   the same breath of silence, so the cut can't be heard.
-7. **One bug worth knowing about.** Rendered in several Chrome tabs at once, the lobby's
-   captions vanished from about 40% of frames beside the 3D phones — a flicker that never shows
-   in single-frame previews. A per-frame check (bright pixels in the caption band) proved it,
-   and rendering with one tab fixed it completely.
-
-Nothing on screen dates: the film never states how many games there are or where the site
-lives, so it survives new games and a new domain. The Remotion project lives outside the repo;
-the finished film is [`docs/media/parlour-demo.mp4`](docs/media/parlour-demo.mp4).
 
 ## Run it
 
